@@ -1,0 +1,36 @@
+name: Publish Shadow Legend trial
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: shadow-legend-pages
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: github.event_name == 'workflow_dispatch' || github.event.release.tag_name == 'trial-v0.65'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/configure-pages@v5
+      - name: Download and check the public trial build
+        shell: bash
+        run: |
+          curl --fail --location --retry 4 --silent --show-error -o trial.zip "https://github.com/$GITHUB_REPOSITORY/releases/download/trial-v0.65/shadow-legend-v0.65-friends-trial.zip"
+          echo "f33f466cdb31827c48c14397148801713f824b62bd1c7b1c7ce026958f36abc4  trial.zip" | sha256sum -c -
+          unzip -q trial.zip -d site
+          test -f site/index.html
+          test -f site/campaign.html
+          test ! -d site/assets/impact-v55
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+      - uses: actions/deploy-pages@v4
+        id: deploy
